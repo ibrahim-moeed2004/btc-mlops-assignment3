@@ -1,0 +1,56 @@
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  flask-api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    image: btc-forecast-api:local
+    environment:
+      MODEL_DIR: /app/models
+      LOG_LEVEL: info
+      MODEL_RELOAD_TOKEN: ${MODEL_RELOAD_TOKEN}
+    ports:
+      - "5000:5000"
+    volumes:
+      - model_data:/app/models
+    restart: unless-stopped
+
+  airflow:
+    image: apache/airflow:3.4.0
+    command: standalone
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${POSTGRES_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__API__BASE_URL: http://localhost:8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+
+volumes:
+  postgres_data:
+  model_data:
+  airflow_logs:
+

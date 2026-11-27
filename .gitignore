@@ -1,0 +1,50 @@
+
+# Python virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Downloaded and processed datasets
+data/raw/*.csv
+data/processed/*.csv
+
+# Generated model artifacts
+models/*.json
+models/*.pkl
+models/*.joblib
+models/*.csv
+
+# Logs and temporary files
+*.log
+logs/
+tmp/
+
+# Local Airflow files
+airflow.db
+airflow.cfg
+airflow-webserver.pid
+
+# Generated Kubeflow output
+kubeflow/*_compiled.yaml
+
+# Assignment screenshots and evidence
+evidence/

@@ -1,0 +1,37 @@
+
+# Local Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Version control and editor files
+.git/
+.github/
+.vscode/
+.idea/
+
+# Sensitive local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local datasets
+data/
+
+# Screenshots and reports
+evidence/
+reports/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+
+# Build and test files
+tests/

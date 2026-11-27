@@ -1,0 +1,27 @@
+{
+    "model_version": "20261126T193000Z",
+    "model_type": "XGBoost",
+    "last_training_date": "2026-11-25",
+    "forecast_days": 7,
+    "validation_metrics": {
+        "mae": 2559.3203125,
+        "rmse": 2702.9541308691155,
+        "mape": 4.254592156381208
+    },
+    "baseline_metrics": {
+        "mae": 2516.729910714286,
+        "rmse": 2696.004334627801,
+        "mape": 4.188641768118708
+    },
+    "features": [
+        "lag_1",
+        "lag_7",
+        "lag_14",
+        "lag_30",
+        "ma_7",
+        "ma_30",
+        "std_7",
+        "return_7"
+    ],
+    "validation_window": 7
+}
