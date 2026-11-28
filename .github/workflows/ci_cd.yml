@@ -57,3 +57,25 @@ jobs:
             -f app/Dockerfile \
             -t btc-forecast-api:${{ github.sha }} \
             .
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Tag and push Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          docker tag btc-forecast-api:$COMMIT_SHA \
+            $DOCKER_USERNAME/btc-forecast-api:$COMMIT_SHA
+
+          docker tag btc-forecast-api:$COMMIT_SHA \
+            $DOCKER_USERNAME/btc-forecast-api:latest
+
+          docker push $DOCKER_USERNAME/btc-forecast-api:$COMMIT_SHA
+          docker push $DOCKER_USERNAME/btc-forecast-api:latest
