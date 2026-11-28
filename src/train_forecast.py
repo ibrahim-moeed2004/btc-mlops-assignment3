@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from sklearn.metrics import (
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = BASE_DIR / "data" / "raw" / "btc_usd_daily.csv"
-MODEL_DIR = BASE_DIR / "models"
+MODEL_DIR = Path(os.environ.get("BTC_MODEL_DIR", str(BASE_DIR / "models")))
 
 MODEL_FILE = MODEL_DIR / "btc_xgb_model.json"
 METRICS_FILE = MODEL_DIR / "metrics.json"

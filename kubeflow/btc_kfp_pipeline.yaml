@@ -1,0 +1,394 @@
+# PIPELINE DEFINITION
+# Name: btc-forecast-kubeflow
+# Description: Bitcoin forecasting, evaluation, and conditional registration
+components:
+  comp-condition-1:
+    dag:
+      tasks:
+        register-btc-model:
+          cachingOptions:
+            enableCache: true
+          componentRef:
+            name: comp-register-btc-model
+          inputs:
+            artifacts:
+              candidate_model:
+                componentInputArtifact: pipelinechannel--train-btc-model-candidate_model
+          taskInfo:
+            name: register-btc-model
+    inputDefinitions:
+      artifacts:
+        pipelinechannel--train-btc-model-candidate_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        pipelinechannel--evaluate-btc-model-Output:
+          parameterType: BOOLEAN
+  comp-evaluate-btc-model:
+    executorLabel: exec-evaluate-btc-model
+    inputDefinitions:
+      artifacts:
+        evaluation_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: BOOLEAN
+  comp-fetch-btc-data:
+    executorLabel: exec-fetch-btc-data
+    outputDefinitions:
+      artifacts:
+        raw_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-preprocess-btc-data:
+    executorLabel: exec-preprocess-btc-data
+    inputDefinitions:
+      artifacts:
+        raw_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        processed_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-register-btc-model:
+    executorLabel: exec-register-btc-model
+    inputDefinitions:
+      artifacts:
+        candidate_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        registered_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+  comp-train-btc-model:
+    executorLabel: exec-train-btc-model
+    inputDefinitions:
+      artifacts:
+        processed_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        candidate_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+        evaluation_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate-btc-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate_btc_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'numpy'  && \
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate_btc_model(\n    evaluation_data: Input[Dataset],\n)\
+          \ -> bool:\n    import json\n\n    import numpy as np\n\n    with open(evaluation_data.path,\
+          \ encoding=\"utf-8\") as file:\n        data = json.load(file)\n\n    actual\
+          \ = np.asarray(data[\"actual\"], dtype=float)\n    predicted = np.asarray(data[\"\
+          predicted\"], dtype=float)\n    baseline = np.asarray(data[\"baseline\"\
+          ], dtype=float)\n\n    model_mae = float(np.mean(np.abs(actual - predicted)))\n\
+          \    baseline_mae = float(np.mean(np.abs(actual - baseline)))\n\n    approved\
+          \ = bool(\n        np.isfinite(model_mae)\n        and np.isfinite(baseline_mae)\n\
+          \        and model_mae <= baseline_mae\n    )\n\n    print(f\"XGBoost MAE:\
+          \ {model_mae:.4f}\")\n    print(f\"Baseline MAE: {baseline_mae:.4f}\")\n\
+          \    print(f\"Decision: {'APPROVED' if approved else 'REJECTED'}\")\n\n\
+          \    return approved\n\n"
+        image: python:3.13-slim
+    exec-fetch-btc-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - fetch_btc_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'pandas' 'yfinance==1.8.0'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef fetch_btc_data(raw_data: Output[Dataset]):\n    import pandas\
+          \ as pd\n    import yfinance as yf\n\n    data = yf.download(\n        \"\
+          BTC-USD\",\n        start=\"2018-01-01\",\n        interval=\"1d\",\n  \
+          \      auto_adjust=False,\n        multi_level_index=False,\n        progress=False,\n\
+          \    )\n\n    if data.empty:\n        raise ValueError(\"Bitcoin download\
+          \ returned no data.\")\n\n    columns = [\"Open\", \"High\", \"Low\", \"\
+          Close\", \"Volume\"]\n    data = data[columns].copy()\n    data.index =\
+          \ pd.to_datetime(data.index, utc=True)\n    data.index.name = \"Date\"\n\
+          \n    today = pd.Timestamp.now(tz=\"UTC\").normalize()\n    data = data[data.index\
+          \ < today]\n\n    data = data.dropna(subset=columns)\n    data = data[~data.index.duplicated(keep=\"\
+          last\")]\n    data = data.sort_index()\n\n    if len(data) < 100:\n    \
+          \    raise ValueError(\"Insufficient historical records.\")\n\n    data.to_csv(raw_data.path)\n\
+          \    print(f\"Fetched {len(data)} Bitcoin records\")\n\n"
+        image: python:3.13-slim
+    exec-preprocess-btc-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - preprocess_btc_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'pandas' 'numpy'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef preprocess_btc_data(\n    raw_data: Input[Dataset],\n    processed_data:\
+          \ Output[Dataset],\n):\n    import pandas as pd\n\n    data = pd.read_csv(raw_data.path,\
+          \ parse_dates=[\"Date\"])\n    data[\"Date\"] = pd.to_datetime(data[\"Date\"\
+          ], utc=True)\n    data = data.sort_values(\"Date\").drop_duplicates(\"Date\"\
+          )\n\n    if data[\"Close\"].isna().any() or (data[\"Close\"] <= 0).any():\n\
+          \        raise ValueError(\"Invalid closing prices.\")\n\n    if not (data[\"\
+          Date\"].diff().dropna() == pd.Timedelta(days=1)).all():\n        raise ValueError(\"\
+          Historical data contains missing days.\")\n\n    data[\"ma_7\"] = data[\"\
+          Close\"].rolling(7).mean()\n    data[\"ma_30\"] = data[\"Close\"].rolling(30).mean()\n\
+          \    data[\"volatility_7\"] = data[\"Close\"].rolling(7).std()\n\n    data.to_csv(processed_data.path,\
+          \ index=False)\n    print(f\"Preprocessed {len(data)} records\")\n\n"
+        image: python:3.13-slim
+    exec-register-btc-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - register_btc_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.2'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef register_btc_model(\n    candidate_model: Input[Model],\n   \
+          \ registered_model: Output[Model],\n):\n    import shutil\n\n    shutil.copyfile(\n\
+          \        candidate_model.path,\n        registered_model.path,\n    )\n\n\
+          \    registered_model.metadata[\"registration_status\"] = \"approved\"\n\
+          \    registered_model.metadata[\"source\"] = \"btc_forecast_kubeflow\"\n\
+          \n    print(\"Approved model registered as a Kubeflow artifact\")\n\n"
+        image: python:3.13-slim
+    exec-train-btc-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_btc_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'pandas' 'numpy'\
+          \ 'scikit-learn' 'xgboost==3.4.1'  &&  python3 -m pip install --quiet --no-warn-script-location\
+          \ 'kfp==2.18.2' '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"\
+          3.9\"' && \"$0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_btc_model(\n    processed_data: Input[Dataset],\n    candidate_model:\
+          \ Output[Model],\n    evaluation_data: Output[Dataset],\n):\n    import\
+          \ json\n\n    import numpy as np\n    import pandas as pd\n    from xgboost\
+          \ import XGBRegressor\n\n    data = pd.read_csv(processed_data.path)\n \
+          \   prices = data[\"Close\"].to_numpy(dtype=float)\n\n    def make_features(history):\n\
+          \        p = np.asarray(history, dtype=float)\n        return [\n      \
+          \      p[-1],\n            p[-7],\n            p[-14],\n            p[-30],\n\
+          \            float(np.mean(p[-7:])),\n            float(np.mean(p[-30:])),\n\
+          \            float(np.std(p[-7:])),\n            float(p[-1] / p[-8] - 1),\n\
+          \        ]\n\n    def build_training_set(values):\n        x, y = [], []\n\
+          \        for i in range(30, len(values)):\n            x.append(make_features(values[:i]))\n\
+          \            y.append(values[i])\n        return np.asarray(x), np.asarray(y)\n\
+          \n    def create_model():\n        return XGBRegressor(\n            n_estimators=300,\n\
+          \            max_depth=4,\n            learning_rate=0.05,\n           \
+          \ subsample=0.9,\n            colsample_bytree=0.9,\n            objective=\"\
+          reg:squarederror\",\n            random_state=42,\n            tree_method=\"\
+          hist\",\n            n_jobs=4,\n        )\n\n    def forecast(model, history,\
+          \ days=7):\n        values = list(history)\n        predictions = []\n \
+          \       for _ in range(days):\n            prediction = max(\n         \
+          \       float(\n                    model.predict(np.asarray(make_features(values)).reshape(1,\
+          \ -1))[0]\n                ),\n                0.0,\n            )\n   \
+          \         predictions.append(prediction)\n            values.append(prediction)\n\
+          \        return predictions\n\n    if len(prices) < 100:\n        raise\
+          \ ValueError(\"Insufficient data for training.\")\n\n    training_prices\
+          \ = prices[:-7]\n    actual = prices[-7:]\n\n    x_train, y_train = build_training_set(training_prices)\n\
+          \    validation_model = create_model()\n    validation_model.fit(x_train,\
+          \ y_train)\n\n    predictions = forecast(validation_model, training_prices)\n\
+          \    baseline = [float(training_prices[-1])] * 7\n\n    evaluation = {\n\
+          \        \"actual\": actual.tolist(),\n        \"predicted\": predictions,\n\
+          \        \"baseline\": baseline,\n    }\n\n    with open(evaluation_data.path,\
+          \ \"w\", encoding=\"utf-8\") as file:\n        json.dump(evaluation, file)\n\
+          \n    x_full, y_full = build_training_set(prices)\n    final_model = create_model()\n\
+          \    final_model.fit(x_full, y_full)\n    final_model.save_model(candidate_model.path)\n\
+          \n    candidate_model.metadata[\"last_training_date\"] = str(data[\"Date\"\
+          ].iloc[-1])\n    candidate_model.metadata[\"training_records\"] = len(prices)\n\
+          \n    print(\"Candidate XGBoost model trained\")\n\n"
+        image: python:3.13-slim
+pipelineInfo:
+  description: Bitcoin forecasting, evaluation, and conditional registration
+  name: btc-forecast-kubeflow
+root:
+  dag:
+    tasks:
+      condition-1:
+        componentRef:
+          name: comp-condition-1
+        dependentTasks:
+        - evaluate-btc-model
+        - train-btc-model
+        inputs:
+          artifacts:
+            pipelinechannel--train-btc-model-candidate_model:
+              taskOutputArtifact:
+                outputArtifactKey: candidate_model
+                producerTask: train-btc-model
+          parameters:
+            pipelinechannel--evaluate-btc-model-Output:
+              taskOutputParameter:
+                outputParameterKey: Output
+                producerTask: evaluate-btc-model
+        taskInfo:
+          name: model-approved
+        triggerPolicy:
+          condition: inputs.parameter_values['pipelinechannel--evaluate-btc-model-Output']
+            == true
+      evaluate-btc-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate-btc-model
+        dependentTasks:
+        - train-btc-model
+        inputs:
+          artifacts:
+            evaluation_data:
+              taskOutputArtifact:
+                outputArtifactKey: evaluation_data
+                producerTask: train-btc-model
+        taskInfo:
+          name: evaluate-btc-model
+      fetch-btc-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-fetch-btc-data
+        taskInfo:
+          name: fetch-btc-data
+      preprocess-btc-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-preprocess-btc-data
+        dependentTasks:
+        - fetch-btc-data
+        inputs:
+          artifacts:
+            raw_data:
+              taskOutputArtifact:
+                outputArtifactKey: raw_data
+                producerTask: fetch-btc-data
+        taskInfo:
+          name: preprocess-btc-data
+      train-btc-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-btc-model
+        dependentTasks:
+        - preprocess-btc-data
+        inputs:
+          artifacts:
+            processed_data:
+              taskOutputArtifact:
+                outputArtifactKey: processed_data
+                producerTask: preprocess-btc-data
+        taskInfo:
+          name: train-btc-model
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.2

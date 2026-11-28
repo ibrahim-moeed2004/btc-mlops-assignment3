@@ -31,18 +31,31 @@ services:
     restart: unless-stopped
 
   airflow:
-    image: apache/airflow:3.4.0
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    image: btc-forecast-airflow:local
+    group_add:
+      - "10001"
     command: standalone
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${POSTGRES_PASSWORD}@postgres:5432/airflow
       AIRFLOW__API__BASE_URL: http://localhost:8080
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+      FLASK_API_URL: http://flask-api:5000
+      MODEL_RELOAD_TOKEN: ${MODEL_RELOAD_TOKEN}
     ports:
       - "8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
+      - ./src:/opt/airflow/project/src:ro
+      - ./data:/opt/airflow/project/data
+      - model_data:/shared/models
       - airflow_logs:/opt/airflow/logs
+      - ./tests:/opt/airflow/project/tests:ro
     depends_on:
       postgres:
         condition: service_healthy

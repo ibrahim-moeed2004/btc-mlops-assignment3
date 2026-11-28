@@ -19,6 +19,8 @@ MODEL_FILE = MODEL_DIR / "btc_xgb_model.json"
 METRICS_FILE = MODEL_DIR / "metrics.json"
 HISTORY_FILE = MODEL_DIR / "btc_history.csv"
 
+ACTIVE_MODEL_FILE = MODEL_DIR / "active_model.json"
+
 app = Flask(__name__)
 start_time = time.monotonic()
 
@@ -31,26 +33,50 @@ history = None
 
 
 def load_artifacts():
-    """Load the model, metadata and historical price data."""
+    """Load an approved model version or the original seed model."""
     global model, metadata, history
 
+    artifact_dir = MODEL_DIR
+
+    # Check whether a promoted model version is active.
+    if ACTIVE_MODEL_FILE.exists():
+        with open(ACTIVE_MODEL_FILE, encoding="utf-8") as file:
+            active = json.load(file)
+
+        version = active["version"]
+
+        if not isinstance(version, str) or not version:
+            raise ValueError("Invalid active model version.")
+
+        # Prevent paths outside the approved versions directory.
+        if version in {".", ".."} or "/" in version or "\\" in version:
+            raise ValueError("Invalid active model version path.")
+
+        artifact_dir = MODEL_DIR / "versions" / version
+
+    # Locate all three artifacts within the same directory.
+    model_file = artifact_dir / "btc_xgb_model.json"
+    metrics_file = artifact_dir / "metrics.json"
+    history_file = artifact_dir / "btc_history.csv"
+
     required_files = [
-        MODEL_FILE,
-        METRICS_FILE,
-        HISTORY_FILE,
+        model_file,
+        metrics_file,
+        history_file,
     ]
 
     for file in required_files:
         if not file.exists():
             raise FileNotFoundError(f"Required model artifact missing: {file.name}")
 
+    # Load the candidate artifacts into temporary variables first.
     new_model = XGBRegressor()
-    new_model.load_model(str(MODEL_FILE))
+    new_model.load_model(str(model_file))
 
-    with open(METRICS_FILE, "r", encoding="utf-8") as file:
+    with open(metrics_file, "r", encoding="utf-8") as file:
         new_metadata = json.load(file)
 
-    new_history = pd.read_csv(HISTORY_FILE)
+    new_history = pd.read_csv(history_file)
     new_history["Date"] = pd.to_datetime(new_history["Date"], utc=True)
 
     if new_history.empty or new_history["Close"].isnull().any():
@@ -59,7 +85,7 @@ def load_artifacts():
     if (new_history["Close"] <= 0).any():
         raise ValueError("History contains invalid prices.")
 
-    # Replace the complete set only after loading succeeds.
+    # Replace the in-memory model only after everything loads.
     with model_lock:
         model = new_model
         metadata = new_metadata

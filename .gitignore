@@ -48,3 +48,9 @@ kubeflow/*_compiled.yaml
 
 # Assignment screenshots and evidence
 evidence/
+
+# Airflow candidate model artifacts
+data/candidates/
+
+# Temporary DAG backups
+dags/*.backup
