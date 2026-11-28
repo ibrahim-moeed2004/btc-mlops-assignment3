@@ -1,4 +1,3 @@
-
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,7 +10,6 @@ from sklearn.metrics import (
     mean_squared_error,
     mean_absolute_percentage_error,
 )
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = BASE_DIR / "data" / "raw" / "btc_usd_daily.csv"
@@ -127,9 +125,7 @@ def evaluate_predictions(actual, predicted):
     return {
         "mae": float(mean_absolute_error(actual, predicted)),
         "rmse": float(np.sqrt(mean_squared_error(actual, predicted))),
-        "mape": float(
-            mean_absolute_percentage_error(actual, predicted) * 100
-        ),
+        "mape": float(mean_absolute_percentage_error(actual, predicted) * 100),
     }
 
 
@@ -165,9 +161,7 @@ def train_and_evaluate():
     )
 
     # Baseline: assume the last observed price stays unchanged.
-    baseline_predictions = [
-        float(train_prices[-1])
-    ] * FORECAST_DAYS
+    baseline_predictions = [float(train_prices[-1])] * FORECAST_DAYS
 
     baseline_metrics = evaluate_predictions(
         test_prices,
@@ -182,14 +176,17 @@ def train_and_evaluate():
     for name, value in baseline_metrics.items():
         print(f"{name.upper()}: {value:.4f}")
 
-    validation = pd.DataFrame({
-        "Date": data["Date"].iloc[-FORECAST_DAYS:].dt.strftime(
-            "%Y-%m-%d"
-        ).to_numpy(),
-        "Actual_Close": test_prices,
-        "XGBoost_Predicted": validation_predictions,
-        "Baseline_Predicted": baseline_predictions,
-    })
+    validation = pd.DataFrame(
+        {
+            "Date": data["Date"]
+            .iloc[-FORECAST_DAYS:]
+            .dt.strftime("%Y-%m-%d")
+            .to_numpy(),
+            "Actual_Close": test_prices,
+            "XGBoost_Predicted": validation_predictions,
+            "Baseline_Predicted": baseline_predictions,
+        }
+    )
 
     validation.to_csv(VALIDATION_FILE, index=False)
 
@@ -218,18 +215,18 @@ def train_and_evaluate():
         freq="D",
     )
 
-    forecast = pd.DataFrame({
-        "Date": future_dates.strftime("%Y-%m-%d"),
-        "Predicted_Close": future_predictions,
-    })
+    forecast = pd.DataFrame(
+        {
+            "Date": future_dates.strftime("%Y-%m-%d"),
+            "Predicted_Close": future_predictions,
+        }
+    )
 
     forecast.to_csv(FORECAST_FILE, index=False)
 
     # Store model metadata and validation performance.
     model_metadata = {
-        "model_version": datetime.now(
-            timezone.utc
-        ).strftime("%Y%m%dT%H%M%SZ"),
+        "model_version": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
         "model_type": "XGBoost",
         "last_training_date": str(last_date.date()),
         "forecast_days": FORECAST_DAYS,

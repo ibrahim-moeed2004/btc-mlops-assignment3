@@ -1,4 +1,3 @@
-
 import math
 
 import pytest
@@ -49,9 +48,7 @@ def test_predict_default(client):
     parsed_dates = [date.fromisoformat(d) for d in dates]
 
     for i in range(1, len(parsed_dates)):
-        assert parsed_dates[i] - parsed_dates[i - 1] == timedelta(
-            days=1
-        )
+        assert parsed_dates[i] - parsed_dates[i - 1] == timedelta(days=1)
 
 
 def test_predict_three_days(client):
@@ -99,12 +96,8 @@ def test_invalid_custom_history(client):
 
 
 def test_valid_custom_history(client):
-    from datetime import date, timedelta
 
-    historical_prices = [
-        float(50000 + i * 100)
-        for i in range(40)
-    ]
+    historical_prices = [float(50000 + i * 100) for i in range(40)]
 
     response = client.post(
         "/predict",
@@ -168,9 +161,7 @@ def test_reload_authorized(client, monkeypatch):
 
     response = client.post(
         "/reload",
-        headers={
-            "X-Reload-Token": "pytest-secret-token"
-        },
+        headers={"X-Reload-Token": "pytest-secret-token"},
     )
 
     assert response.status_code == 200

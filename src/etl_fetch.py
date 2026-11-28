@@ -4,7 +4,6 @@ from datetime import datetime, timezone, timedelta
 import pandas as pd
 import yfinance as yf
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = BASE_DIR / "data" / "raw"
 OUTPUT_FILE = RAW_DIR / "btc_usd_daily.csv"
@@ -13,10 +12,7 @@ OUTPUT_FILE = RAW_DIR / "btc_usd_daily.csv"
 def fetch_bitcoin_data():
     print("Fetching historical Bitcoin price data...")
 
-    end_date = (
-        datetime.now(timezone.utc).date()
-        + timedelta(days=1)
-    ).isoformat()
+    end_date = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
 
     data = yf.download(
         "BTC-USD",
