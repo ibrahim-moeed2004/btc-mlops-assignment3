@@ -1,0 +1,117 @@
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: btc-forecast-model-seed
+  labels:
+    app: btc-forecast
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: btc-forecast
+        component: model-seed
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: model-seed
+          image: ibrahimmoeed2004/btc-forecast-api:latest
+          imagePullPolicy: Always
+
+          command:
+            - python
+            - -c
+
+          args:
+            - |
+              import os
+              import shutil
+              from pathlib import Path
+
+              model_dir = Path("/app/models")
+              seed_dir = Path("/opt/model_seed")
+
+              required = [
+                  "btc_xgb_model.json",
+                  "metrics.json",
+                  "btc_history.csv",
+              ]
+
+              model_dir.mkdir(parents=True, exist_ok=True)
+
+              existing = [
+                  (model_dir / name).exists()
+                  for name in required
+              ]
+
+              if all(existing):
+                  print("Existing model artifacts found.")
+                  print("Preserving existing model.")
+
+              elif any(existing):
+                  raise RuntimeError(
+                      "Incomplete model artifacts found. "
+                      "Refusing to overwrite them."
+                  )
+
+              else:
+                  print("Initializing persistent model storage...")
+
+                  for name in required:
+                      shutil.copy2(
+                          seed_dir / name,
+                          model_dir / name,
+                      )
+
+                  print("Model artifacts initialized.")
+
+              for name in required:
+                  path = model_dir / name
+
+                  if not path.is_file():
+                      raise RuntimeError(
+                          f"Required model file missing: {name}"
+                      )
+
+              for root, directories, files in os.walk(model_dir):
+                  os.chown(root, 10001, 10001)
+
+                  for directory in directories:
+                      os.chown(
+                          os.path.join(root, directory),
+                          10001,
+                          10001,
+                      )
+
+                  for filename in files:
+                      os.chown(
+                          os.path.join(root, filename),
+                          10001,
+                          10001,
+                      )
+
+              print("Model files verified.")
+              print("Storage ownership configured for UID 10001.")
+              print("Model initialization completed successfully.")
+
+          securityContext:
+            runAsUser: 0
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+
+          volumeMounts:
+            - name: model-storage
+              mountPath: /app/models
+
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: btc-forecast-model-pvc
